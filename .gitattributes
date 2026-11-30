@@ -1,0 +1,2 @@
+# csv.writer uses CRLF record separators; preserve existing numerical tables.
+*.csv whitespace=trailing-space,space-before-tab,cr-at-eol

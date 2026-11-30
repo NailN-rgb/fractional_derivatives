@@ -23,3 +23,6 @@ viz = ["matplotlib>=3.8"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/fracdiff"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
