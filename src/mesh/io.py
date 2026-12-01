@@ -13,8 +13,9 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 import numpy as np
 
@@ -26,23 +27,32 @@ MESH_FORMAT = "fracdiff-mesh2d"
 RECT_FORMAT = "fracdiff-rectgrid2d"
 
 
-def _write_npz(path: str | os.PathLike, arrays: dict[str, Any], overwrite: bool) -> Path:
+def atomic_write(path: str | os.PathLike, suffix: str, write: Callable[[IO[bytes]], None],
+                 overwrite: bool) -> Path:
+    """Записать файл через временный файл и атомарную замену.
+
+    Проверяет расширение и не перезаписывает существующий файл без
+    ``overwrite=True``; при ошибке записи прежний файл остаётся целым.
+    """
     path = Path(path)
-    if path.suffix != ".npz":
-        raise ValueError(f"ожидается файл с расширением .npz: {path}")
+    if path.suffix != suffix:
+        raise ValueError(f"ожидается файл с расширением {suffix}: {path}")
     if path.exists() and not overwrite:
         raise FileExistsError(f"файл уже существует: {path} (overwrite=True для перезаписи)")
     path.parent.mkdir(parents=True, exist_ok=True)
-    # Запись во временный файл и атомарная замена: при ошибке старый файл цел.
-    fd, tmp = tempfile.mkstemp(suffix=".npz", dir=path.parent)
+    fd, tmp = tempfile.mkstemp(suffix=suffix, dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as fh:
-            np.savez(fh, **arrays)
+            write(fh)
         os.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
     return path
+
+
+def _write_npz(path: str | os.PathLike, arrays: dict[str, Any], overwrite: bool) -> Path:
+    return atomic_write(path, ".npz", lambda fh: np.savez(fh, **arrays), overwrite)
 
 
 def _metadata_json(metadata: Any) -> np.ndarray:

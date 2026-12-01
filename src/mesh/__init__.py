@@ -6,6 +6,7 @@
 """
 
 from .domain import PlanarDomain, circle_points, polygon_area
+from .gmsh import read_msh, write_msh
 from .io import load, load_mesh, load_rect_grid, save, save_mesh, save_rect_grid
 from .mesh2d import Mesh2D, MeshError, MeshQuality, boundary_from_cells
 from .rect import (
@@ -21,6 +22,7 @@ from .rect import (
 )
 from .refine import refine_uniform
 from .unstructured import max_area_for_h, triangulate
+from .vtk import write_vtu, write_vtu_series
 
 __all__ = [
     "BOTTOM",
@@ -41,6 +43,7 @@ __all__ = [
     "load_rect_grid",
     "max_area_for_h",
     "polygon_area",
+    "read_msh",
     "rectangle",
     "refine_uniform",
     "save",
@@ -48,4 +51,7 @@ __all__ = [
     "save_rect_grid",
     "triangulate",
     "uniform_axis",
+    "write_msh",
+    "write_vtu",
+    "write_vtu_series",
 ]
