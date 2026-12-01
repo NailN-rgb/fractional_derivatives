@@ -1,0 +1,23 @@
+{
+  "part_a": {
+    "cells": 100,
+    "steps": 100,
+    "final_time": 0.1,
+    "skew_caputo": 0.3
+  },
+  "part_b": {
+    "problem": "model_problem: k=(1+x)^2, u0=первая мода, f=0, нулевые ГУ",
+    "alpha": 0.5,
+    "final_time": 0.1,
+    "cells": 200,
+    "steps": 200
+  },
+  "part_c": {
+    "solution": "u=(1+t)X(x), X=1+9x^2-10x^3+3x^4",
+    "k": "1+x^2/2",
+    "alpha": 0.6,
+    "final_time": 0.5,
+    "steps": 4,
+    "note": "L1 точна для линейной по t функции"
+  }
+}

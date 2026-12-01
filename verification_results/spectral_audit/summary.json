@@ -1,0 +1,154 @@
+{
+  "model": "spectral Dirichlet A_k^(beta/2), k inside power",
+  "s_range": "(0.5,1]",
+  "checks": "all passed",
+  "orders": [
+    {
+      "kind": "space_exact_time",
+      "alpha": 1.0,
+      "beta": 1.2,
+      "orders": [
+        1.9885992925352332,
+        1.9954229623862543
+      ]
+    },
+    {
+      "kind": "space_exact_time",
+      "alpha": 1.0,
+      "beta": 1.5,
+      "orders": [
+        1.988709455522828,
+        1.994386074113724
+      ]
+    },
+    {
+      "kind": "space_exact_time",
+      "alpha": 1.0,
+      "beta": 2.0,
+      "orders": [
+        2.025451046945183,
+        2.0015302240345774
+      ]
+    },
+    {
+      "kind": "space_small_tau",
+      "alpha": 1.0,
+      "beta": 1.2,
+      "orders": [
+        1.9877960847637064,
+        1.9921943261769646
+      ]
+    },
+    {
+      "kind": "space_small_tau",
+      "alpha": 1.0,
+      "beta": 1.5,
+      "orders": [
+        1.9870390255782713,
+        1.9877760769289585
+      ]
+    },
+    {
+      "kind": "space_small_tau",
+      "alpha": 1.0,
+      "beta": 2.0,
+      "orders": [
+        2.018981164826341,
+        1.9759431541795252
+      ]
+    },
+    {
+      "kind": "space_variable_exact_time",
+      "alpha": 1.0,
+      "beta": 1.2,
+      "orders": [
+        1.975697907767738,
+        1.9703111692500097
+      ]
+    },
+    {
+      "kind": "space_variable_exact_time",
+      "alpha": 1.0,
+      "beta": 1.5,
+      "orders": [
+        1.984087337816065,
+        1.9677225319394889
+      ]
+    },
+    {
+      "kind": "space_variable_exact_time",
+      "alpha": 1.0,
+      "beta": 2.0,
+      "orders": [
+        2.042127906729109,
+        2.0149551259859138
+      ]
+    },
+    {
+      "kind": "time_smooth_variable",
+      "alpha": 0.3,
+      "beta": 1.5,
+      "orders": [
+        1.6411107166485497,
+        1.6393172576589432
+      ]
+    },
+    {
+      "kind": "time_smooth_variable",
+      "alpha": 0.5,
+      "beta": 1.5,
+      "orders": [
+        1.4772514468312197,
+        1.480748010671111
+      ]
+    },
+    {
+      "kind": "time_smooth_variable",
+      "alpha": 0.7,
+      "beta": 1.5,
+      "orders": [
+        1.2925354546909884,
+        1.2945995444239984
+      ]
+    },
+    {
+      "kind": "time_smooth_variable",
+      "alpha": 1.0,
+      "beta": 1.5,
+      "orders": [
+        0.9996382484273821,
+        0.999748474904263
+      ]
+    },
+    {
+      "kind": "time_nonsmooth_variable",
+      "alpha": 0.5,
+      "beta": 1.5,
+      "orders": [
+        1.0287309585514304,
+        1.016972538626544
+      ]
+    },
+    {
+      "kind": "self_convergence",
+      "alpha": 1.0,
+      "beta": 1.5,
+      "orders": [
+        2.0007336410501386
+      ]
+    }
+  ],
+  "unsupported": [
+    "periodic domain",
+    "integral Riesz operator",
+    "whole line",
+    "s -> 0 (outside supported range)",
+    "inverse beta identification"
+  ],
+  "versions": {
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "pymittagleffler": "0.2.1",
+    "matplotlib": "3.11.2"
+  }
+}

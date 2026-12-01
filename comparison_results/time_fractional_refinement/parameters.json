@@ -1,0 +1,28 @@
+{
+  "equation": "Caputo D_t^alpha u = u_xx + f",
+  "alpha": [
+    0.3,
+    0.7,
+    1.0
+  ],
+  "beta": 2,
+  "diffusion": 1,
+  "length": 1,
+  "final_time": 1.0,
+  "cells": [
+    20,
+    40,
+    80,
+    160
+  ],
+  "time_steps": [
+    512,
+    1024
+  ],
+  "exact": "u=t*(sin(pi*x)+0.2*sin(3*pi*x))",
+  "source": "f=t^(1-alpha)/Gamma(2-alpha)*(sin(pi*x)+0.2*sin(3*pi*x)) + t*pi^2*(sin(pi*x)+1.8*sin(3*pi*x))",
+  "initial": "u(x,0)=0",
+  "boundaries": "u(0,t)=u(1,t)=0",
+  "checks": "finite solution; IC/BC and analytic PDE residual <1e-12; orders between 1.9 and 2.1; time refinement difference <5% of error",
+  "limitation": "Smooth manufactured solution; source depends on alpha. Time refinement difference is an empirical check, not a rigorous temporal error bound."
+}
