@@ -293,3 +293,93 @@ def test_p1_interpolation_exact_for_linear_function():
     m = _meshes()["alternate"]
     e0, e1 = interpolation_errors(m, lambda x, y: 1 + 2 * x - 3 * y, lambda x, y: (2 + 0 * x, -3 + 0 * y))
     assert e0 < 1e-13 and e1 < 1e-12
+
+
+# --- привязка точек интерфейса к вершинам и сегментам -----------------------
+
+def _arc(center, r, a0, a1, n):
+    t = np.linspace(a0, a1, n)
+    return np.column_stack([center[0] + r * np.cos(t), center[1] + r * np.sin(t)])
+
+
+def test_interface_endpoint_rounding_is_snapped_onto_sides():
+    """Концы дуги, вычисленные через cos/sin, лежат вне сторон на ~1e-16."""
+    arc = _arc((1, 1), 0.6, -1.5 * np.pi, 0.0, 10)
+    assert arc[0, 0] != 1.0                                  # ошибка округления есть
+    d = PlanarDomain.polygon(L_SHAPE).with_interface(arc)
+    assert d.vertices.shape[0] == 6 + 10
+    p0, p1 = d.vertices[6], d.vertices[-1]
+    assert p0[0] == 1.0 and p1[1] == 1.0                     # точно на x=1 и y=1
+    # Стороны 3 (y=1) и 4 (x=1) разделены точками дуги, номера сохранены.
+    assert d.segment_markers.tolist().count(3) == 2
+    assert d.segment_markers.tolist().count(4) == 2
+    assert (d.segment_markers == 0).sum() == 9
+
+
+def test_snapped_interface_gives_valid_quality_mesh():
+    needs_triangle()
+    from src.mesh import triangulate
+    d = PlanarDomain.polygon(L_SHAPE)
+    for r in (0.6, 0.3, 0.15, 0.075):
+        d = d.with_interface(_arc((1, 1), r, -1.5 * np.pi, 0.0, 12))
+    m = triangulate(d, max_area=0.01, min_angle=28.0)
+    assert m.check() == []
+    assert m.quality().min_angle >= 28.0 - 1e-9
+    assert m.area() == pytest.approx(3.0, rel=1e-12)
+    assert m.euler_characteristic() == 1
+    for marker, length in zip(range(1, 7), [2, 1, 1, 1, 1, 2]):
+        assert m.boundary_length(marker) == pytest.approx(length, rel=1e-12)
+
+
+def test_without_snapping_the_rounding_breaks_the_mesh():
+    """Регрессия: без привязки Triangle создаёт вырожденные элементы."""
+    needs_triangle()
+    from src.mesh import triangulate
+    arc = _arc((1, 1), 0.6, -1.5 * np.pi, 0.0, 10)
+    d = PlanarDomain.polygon(L_SHAPE).with_interface(arc, snap_tol=0.0)
+    with pytest.raises(MeshError):
+        triangulate(d, max_area=0.01, min_angle=28.0)
+
+
+def test_snap_to_existing_vertex_and_slanted_segment():
+    tri = PlanarDomain.polygon([[0, 0], [1, 0], [0, 1]], [1, 2, 3])
+    # Конец у вершины (1, 0) с погрешностью 1e-13 — берётся сама вершина.
+    d = tri.with_interface([[0.2, 0.2], [1.0 + 1e-13, -1e-13]])
+    assert d.vertices.shape[0] == 4
+    assert d.segments.tolist()[-1] == [3, 1]
+    # Точка на гипотенузе x+y=1 с ошибкой округления — сегмент 2 делится.
+    q = np.array([0.3, 0.7]) + np.array([1e-15, 2e-15])
+    d2 = tri.with_interface([[0.1, 0.1], q])
+    assert d2.segment_markers.tolist().count(2) == 2
+    new = d2.vertices[3 + 1]
+    assert abs(new.sum() - 1.0) < 1e-15
+    # Точка дальше допуска не привязывается.
+    far = tri.with_interface([[0.1, 0.1], [0.5, 0.5 - 1e-6]])
+    assert far.segment_markers.tolist().count(2) == 1
+    np.testing.assert_array_equal(far.vertices[-1], [0.5, 0.5 - 1e-6])
+
+
+def test_snapped_slanted_split_triangulates_with_exact_lengths():
+    needs_triangle()
+    from src.mesh import triangulate
+    tri = PlanarDomain.polygon([[0, 0], [1, 0], [0, 1]], [1, 2, 3])
+    t = np.linspace(0, 1, 7)
+    line = np.column_stack([0.1 + 0.2 * t, 0.1 + 0.6 * t])
+    line[-1] = [0.3 + 1e-15, 0.7 + 2e-15]                  # конец рядом с x+y=1, но не на ней
+    assert line[-1].sum() != 1.0
+    m = triangulate(tri.with_interface(line), max_area=0.002, min_angle=25.0)
+    assert m.check() == []
+    assert m.area() == pytest.approx(0.5, rel=1e-12)
+    assert m.boundary_length(2) == pytest.approx(np.sqrt(2), rel=1e-12)
+
+
+def test_interface_degenerate_parts_are_dropped():
+    d0 = PlanarDomain.rectangle(0, 1, 0, 1)
+    # Интерфейс вдоль существующей стороны и с повторной точкой.
+    d = d0.with_interface([[0, 0], [1e-14, 0], [1, 0]])
+    np.testing.assert_array_equal(d.segments, d0.segments)
+    np.testing.assert_array_equal(d.vertices, d0.vertices)
+    with pytest.raises(ValueError):
+        d0.with_interface([[0, 0.5], [1, 0.5]], snap_tol=-1)
+    with pytest.raises(MeshError):
+        d0.with_interface([[0, 0.5], [np.nan, 0.5]])

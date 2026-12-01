@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from itertools import pairwise
 
 import numpy as np
 
@@ -130,23 +131,84 @@ class PlanarDomain:
         v, s, m = self._append(pts, mk, closed=True)
         return PlanarDomain(v, s, m, np.vstack([self.hole_points, [hole_point]]), self.regions)
 
-    def with_interface(self, points: Array, *, closed: bool = False) -> PlanarDomain:
+    def with_interface(self, points: Array, *, closed: bool = False,
+                       snap_tol: float = 1e-10) -> PlanarDomain:
         """Добавить внутреннюю границу раздела (ломаную), по которой пройдут рёбра.
 
         Её вершины должны лежать внутри области или на сторонах, а концы —
         совпадать с уже заданными вершинами или лежать на сегментах.
+
+        Привязка: точка ломаной на расстоянии не более ``snap_tol``·L
+        (L — размер области) от существующей вершины заменяется этой
+        вершиной; иначе, если она так же близка к существующему сегменту,
+        точка проецируется на сегмент и сегмент делится в ней на два
+        с прежним номером. Так концы, вычисленные с ошибкой округления
+        (например, через cos), попадают на стороны точно, и Triangle не
+        создаёт лишних вершин и вырожденных треугольников рядом с ними.
+        Рёбра нулевой длины и повторяющие существующий сегмент
+        отбрасываются. ``snap_tol=0`` отключает привязку, кроме точного
+        совпадения.
         """
         pts = np.array(points, dtype=np.float64).reshape(-1, 2)
         if pts.shape[0] < 2:
             raise MeshError("ломаная должна иметь не менее двух вершин")
-        n_seg = pts.shape[0] if closed else pts.shape[0] - 1
-        v, s, m = self._append(pts, np.zeros(n_seg, dtype=np.int64), closed=closed)
-        return PlanarDomain(v, s, m, self.hole_points, self.regions)
+        if not np.all(np.isfinite(pts)):
+            raise MeshError("вершины ломаной содержат nan или inf")
+        if snap_tol < 0:
+            raise ValueError("snap_tol должен быть неотрицательным")
+        allpts = np.vstack([self.vertices, pts])
+        scale = max(float(np.ptp(allpts[:, 0])), float(np.ptp(allpts[:, 1])), 1e-300)
+        tol = snap_tol * scale
+        verts = [tuple(v) for v in self.vertices.tolist()]
+        segs = [tuple(e) for e in self.segments.tolist()]
+        marks = self.segment_markers.tolist()
+        idx = [_insert_point(verts, segs, marks, p, tol) for p in pts]
+        chain = list(pairwise(idx + idx[:1] if closed else idx))
+        existing = {tuple(sorted(e)) for e in segs}
+        for a, b in chain:
+            key = tuple(sorted((a, b)))
+            if a == b or key in existing:
+                continue
+            existing.add(key)
+            segs.append((a, b))
+            marks.append(0)
+        return PlanarDomain(np.array(verts), np.array(segs, dtype=np.int64),
+                            np.array(marks, dtype=np.int64), self.hole_points, self.regions)
 
     def with_region(self, x: float, y: float, label: int) -> PlanarDomain:
         """Пометить номером ``label`` подобласть, содержащую точку (x, y)."""
         return PlanarDomain(self.vertices, self.segments, self.segment_markers,
                             self.hole_points, np.vstack([self.regions, [[x, y, label]]]))
+
+
+def _insert_point(verts: list[tuple[float, float]], segs: list[tuple[int, int]],
+                  marks: list[int], p: Array, tol: float) -> int:
+    """Номер вершины для точки p с привязкой к вершинам и сегментам (на месте)."""
+    v = np.array(verts)
+    d = np.hypot(v[:, 0] - p[0], v[:, 1] - p[1])
+    k = int(np.argmin(d))
+    if d[k] <= tol:
+        return k
+    if segs:
+        s = np.array(segs)
+        a, b = v[s[:, 0]], v[s[:, 1]]
+        ab = b - a
+        t = np.einsum("ij,ij->i", p - a, ab) / np.einsum("ij,ij->i", ab, ab)
+        proj = a + np.clip(t, 0.0, 1.0)[:, None] * ab
+        dist = np.hypot(proj[:, 0] - p[0], proj[:, 1] - p[1])
+        inside = (t > 0.0) & (t < 1.0)
+        dist[~inside] = np.inf
+        j = int(np.argmin(dist))
+        if dist[j] <= tol:
+            new = len(verts)
+            verts.append((float(proj[j, 0]), float(proj[j, 1])))
+            i0, i1 = segs[j]
+            segs[j] = (i0, new)
+            segs.append((new, i1))
+            marks.append(marks[j])
+            return new
+    verts.append((float(p[0]), float(p[1])))
+    return len(verts) - 1
 
 
 def _polygon_centroid(pts: Array) -> tuple[float, float]:
