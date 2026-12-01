@@ -7,3 +7,8 @@ from .reference import ReferenceSolution
 __all__ = ["FourierReference", "ReferenceSolution", "SeparableMMS",
            "caputo_power", "convergence_study", "final_error",
            "mittag_leffler", "mittag_leffler_vec", "report"]
+from .spectral_reference import (
+    ConstantDiffusionSpectrum, QuadraticDiffusionSpectrum, SpectralReference,
+)
+
+__all__ += ["ConstantDiffusionSpectrum", "QuadraticDiffusionSpectrum", "SpectralReference"]

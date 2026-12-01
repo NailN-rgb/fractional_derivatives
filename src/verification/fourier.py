@@ -28,9 +28,24 @@ class FourierReference:
             return -self.diffusion * k**2
         return -self.diffusion * 4.0 / h**2 * np.sin(k * h / 2.0) ** 2
 
-    def exact(self, t: float, grid: Grid1D | None = None) -> Array:
+    def exact(self, coords=None, t=None, grid: Grid1D | None = None) -> Array:
+        """Общий вызов exact(coords, t, grid); прежний exact(t, grid) сохранён.
+
+        Этот эталон привязан к узлам grid (коэффициенты вычисляются DST).
+        Для независимого непрерывного ряда используйте SpectralReference.
+        """
+        if coords is not None and np.isscalar(coords):
+            if isinstance(t, Grid1D):
+                grid = t
+            t, coords = float(coords), None
         if grid is None:
             raise ValueError("FourierReference требует grid")
+        if t is None or not np.isfinite(t) or t < 0:
+            raise ValueError("t должно быть конечным и неотрицательным")
+        if coords is not None and (
+            len(coords) != 1 or not np.array_equal(coords[0], grid.x)
+        ):
+            raise ValueError("FourierReference вычисляется только в узлах grid")
 
         g = self.u0_fn(grid.coords)[1:-1]
         c = dst(g, type=1, norm="ortho")

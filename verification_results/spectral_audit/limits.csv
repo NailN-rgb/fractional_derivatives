@@ -1,0 +1,13 @@
+case,kind,delta,error
+constant,beta_to_two,0.1,0.04171939382400519
+constant,beta_to_two,0.01,0.004183364639487375
+constant,beta_to_two,0.001,0.00041837408238754037
+constant,beta_smooth_second_difference,0.04,0.00029277801033245066
+constant,beta_smooth_second_difference,0.02,7.322057326952791e-05
+constant,beta_smooth_second_difference,0.01,1.830677290148852e-05
+variable,beta_to_two,0.1,0.04217745643892942
+variable,beta_to_two,0.01,0.003954544676372518
+variable,beta_to_two,0.001,0.00039267376596940906
+variable,beta_smooth_second_difference,0.04,0.0005181563078274776
+variable,beta_smooth_second_difference,0.02,0.00012983291159168742
+variable,beta_smooth_second_difference,0.01,3.247662974592558e-05
