@@ -1,0 +1,39 @@
+{
+  "equation": "Caputo D_t^alpha u = u_xx + f",
+  "alphas": [
+    0.3,
+    0.7,
+    1.0
+  ],
+  "beta": 2,
+  "diffusion": 1,
+  "length": 1,
+  "final_time": 1.0,
+  "cells": {
+    "0.3": [
+      4096,
+      8192
+    ],
+    "0.7": [
+      1024,
+      2048
+    ],
+    "1.0": [
+      1024,
+      2048
+    ]
+  },
+  "steps": [
+    20,
+    40,
+    80,
+    160
+  ],
+  "exact": "u=(1+t^2)*sin(pi*x)",
+  "source": "f=(2*t^(2-alpha)/Gamma(3-alpha)+pi^2*(1+t^2))*sin(pi*x)",
+  "initial": "sin(pi*x)",
+  "boundaries": "zero Dirichlet",
+  "expected_order": "2-alpha for this smooth L1 test; 1 for implicit Euler at alpha=1",
+  "checks": "IC <1e-12; BC <1e-8 (banded solver rounding on fine grids); finite solution; abs(observed_order-(2-alpha))<0.12; spatial refinement difference <5% of error",
+  "limitation": "Spatial refinement difference is empirical, not a rigorous bound. This smooth manufactured test does not imply the same rate for nonsmooth free fractional decay."
+}

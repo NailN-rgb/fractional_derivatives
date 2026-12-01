@@ -1,0 +1,26 @@
+{
+  "source_doi": "10.1088/1742-6596/1715/1/012035",
+  "equation": "Caputo D_t^alpha u = u_xx; x in (0,1); t in (0,1]; zero Dirichlet",
+  "initial_smooth": "exp(-(x-0.5)^2); zero boundary nodes override incompatible corner values",
+  "initial_step": "1 on closed [0.3,0.7], 0 elsewhere",
+  "observation": "u(0.5,1), independent continuous series, 4096 modes, checked against 8192",
+  "alphas": [
+    0.1,
+    0.3,
+    0.5,
+    0.7,
+    0.9
+  ],
+  "grids": [
+    50,
+    100,
+    200
+  ],
+  "plotted_grid": 200,
+  "noise": 0,
+  "iteration": "j=0 and j=1 are initial guesses 0.05 and 0.95; j>=2 are secant updates",
+  "residual_tol": 1e-11,
+  "max_iter": 30,
+  "checks": "reference difference <1e-10; all fits converge; parameter error decreases on grid refinement; fine-grid secant/Brent difference <1e-8",
+  "limitation": "Own reproduction of article setup; not digitized article curves. Small observation residual does not eliminate discretization error in alpha."
+}

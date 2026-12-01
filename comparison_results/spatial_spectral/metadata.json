@@ -1,0 +1,53 @@
+{
+  "model": "D_t^alpha u = -[-d/dx(k(x)d/dx)]^(beta/2)u",
+  "length": 1,
+  "final_time": 0.1,
+  "initial": "x*(1-x)",
+  "source": 0,
+  "boundaries": 0,
+  "alphas": [
+    0.3,
+    0.5,
+    0.7,
+    1.0
+  ],
+  "betas": [
+    1.2,
+    1.5,
+    1.8,
+    2.0
+  ],
+  "grids": [
+    [
+      20,
+      40
+    ],
+    [
+      40,
+      80
+    ],
+    [
+      80,
+      160
+    ]
+  ],
+  "modes": 256,
+  "reference_check_modes": 512,
+  "reference_check_points": 801,
+  "quad_tol": 1e-11,
+  "error_definition": "numerical minus continuous spectral series at grid nodes",
+  "criteria": {
+    "final_max_error": 0.001,
+    "reference_difference": 1e-08,
+    "reference_to_numerical_error": 0.001,
+    "initial_error": 1e-14,
+    "boundary_error": 1e-12,
+    "refinement": "strict decrease on each refinement"
+  },
+  "versions": {
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "matplotlib": "3.11.2",
+    "pymittagleffler": "0.2.1"
+  }
+}
