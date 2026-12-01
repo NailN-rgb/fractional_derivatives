@@ -199,8 +199,8 @@ def test_to_mesh_is_valid_and_consistent():
         np.testing.assert_array_equal(m.boundary_nodes(side), g.boundary_nodes(side))
     np.testing.assert_array_equal(np.sort(m.interior_nodes()), np.sort(g.interior_nodes()))
     assert m.metadata["generator"] == "RectGrid2D"
-    with pytest.raises(NotImplementedError):
-        g.to_mesh("triangle")
+    with pytest.raises(ValueError):
+        g.to_mesh("hexagon")
 
 
 def test_subdomain_labels_from_centroids():

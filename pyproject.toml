@@ -20,6 +20,9 @@ dev = [
     "mypy>=1.11",
 ]
 viz = ["matplotlib>=3.8"]
+mesh = [
+    "triangle>=20250106",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/fracdiff"]

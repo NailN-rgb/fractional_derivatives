@@ -169,45 +169,93 @@ class RectGrid2D:
         return RectGrid2D(x=_refine_axis(self.x, factor), y=_refine_axis(self.y, factor))
 
     def to_mesh(self, cell_type: str = "quad", *,
-                subdomain: SubdomainFn | None = None) -> Mesh2D:
+                subdomain: SubdomainFn | None = None,
+                diagonal: str = "right") -> Mesh2D:
         """Преобразовать в общую сетку ``Mesh2D``.
 
         Ячейка (i, j) имеет номер i + j*nx и вершины k(i,j), k(i+1,j),
         k(i+1,j+1), k(i,j+1) (против часовой стрелки). ``subdomain(xc, yc)``
         по центрам ячеек возвращает номера подобластей; по умолчанию все — 1.
-        Пока поддерживаются только четырёхугольники.
+
+        При ``cell_type="triangle"`` каждая ячейка делится на треугольники
+        (``diagonal``): ``"right"`` — диагональ из левого нижнего угла в правый
+        верхний, ``"left"`` — из правого нижнего в левый верхний,
+        ``"alternate"`` — направления чередуются в шахматном порядке
+        (i+j чётно — ``"right"``), ``"crossed"`` — центр ячейки добавляется
+        узлом (номера n_dof + номер ячейки), ячейка делится на 4 треугольника.
+        Треугольники ячейки c имеют номера c*m … c*m+m−1 (m = 2 или 4)
+        и наследуют её подобласть. Граничные рёбра те же, что у ``"quad"``.
         """
-        if cell_type != "quad":
-            raise NotImplementedError(
-                "разбиение прямоугольной сетки на треугольники — следующий этап")
+        if cell_type not in ("quad", "triangle"):
+            raise ValueError(f"неизвестный тип элемента {cell_type!r}")
         nx, ny = self.nx, self.ny
         I, J = np.meshgrid(np.arange(nx), np.arange(ny), indexing="xy")
         I, J = I.ravel(), J.ravel()
-        cells = np.column_stack([self.index(I, J), self.index(I + 1, J),
-                                 self.index(I + 1, J + 1), self.index(I, J + 1)])
+        k00, k10 = self.index(I, J), self.index(I + 1, J)
+        k11, k01 = self.index(I + 1, J + 1), self.index(I, J + 1)
+        X, Y = self.coords
+        points = np.column_stack([X, Y])
+        if cell_type == "quad":
+            cells = np.column_stack([k00, k10, k11, k01])
+            per_cell = 1
+        else:
+            cells, extra = _split_cells(k00, k10, k11, k01, I, J, diagonal, self.n_dof)
+            per_cell = cells.shape[0] // self.n_cells
+            if extra:
+                centers = np.column_stack([0.5 * (self.x[I] + self.x[I + 1]),
+                                           0.5 * (self.y[J] + self.y[J + 1])])
+                points = np.vstack([points, centers])
         edges, markers = [], []
         for side in SIDE_NAMES:
             nodes = self.side_nodes(side)
             edges.append(np.column_stack([nodes[:-1], nodes[1:]]))
             markers.append(np.full(nodes.size - 1, side))
-        X, Y = self.coords
         if subdomain is None:
             sub = np.ones(self.n_cells, dtype=np.int64)
         else:
             xc = 0.5 * (self.x[I] + self.x[I + 1])
             yc = 0.5 * (self.y[J] + self.y[J + 1])
             sub = np.broadcast_to(np.asarray(subdomain(xc, yc)), xc.shape).astype(np.int64)
+        meta = {"generator": "RectGrid2D", "nx": nx, "ny": ny,
+                "bounds": list(self.bounds), "uniform": self.is_uniform,
+                "boundary_markers": {str(k): v for k, v in SIDE_NAMES.items()}}
+        if cell_type == "triangle":
+            meta["diagonal"] = diagonal
         return Mesh2D(
-            points=np.column_stack([X, Y]),
+            points=points,
             cells=cells,
-            cell_type="quad",
-            subdomain=sub,
+            cell_type=cell_type,
+            subdomain=np.repeat(sub, per_cell),
             boundary_edges=np.concatenate(edges),
             boundary_marker=np.concatenate(markers),
-            metadata={"generator": "RectGrid2D", "nx": nx, "ny": ny,
-                      "bounds": list(self.bounds), "uniform": self.is_uniform,
-                      "boundary_markers": {str(k): v for k, v in SIDE_NAMES.items()}},
+            metadata=meta,
         )
+
+
+DIAGONALS = ("right", "left", "alternate", "crossed")
+
+
+def _split_cells(k00: IntArray, k10: IntArray, k11: IntArray, k01: IntArray,
+                 I: IntArray, J: IntArray, diagonal: str,
+                 n_nodes: int) -> tuple[IntArray, bool]:
+    """Треугольники ячеек (против часовой стрелки) и признак добавления центров."""
+    right = np.stack([np.column_stack([k00, k10, k11]),
+                      np.column_stack([k00, k11, k01])], axis=1)
+    left = np.stack([np.column_stack([k00, k10, k01]),
+                     np.column_stack([k10, k11, k01])], axis=1)
+    if diagonal == "right":
+        return right.reshape(-1, 3), False
+    if diagonal == "left":
+        return left.reshape(-1, 3), False
+    if diagonal == "alternate":
+        even = ((I + J) % 2 == 0)[:, None, None]
+        return np.where(even, right, left).reshape(-1, 3), False
+    if diagonal == "crossed":
+        c = n_nodes + np.arange(k00.size)
+        tri = np.stack([np.column_stack([k00, k10, c]), np.column_stack([k10, k11, c]),
+                        np.column_stack([k11, k01, c]), np.column_stack([k01, k00, c])], axis=1)
+        return tri.reshape(-1, 3), True
+    raise ValueError(f"неизвестный вариант диагонали {diagonal!r}; допустимы {DIAGONALS}")
 
 
 def _refine_axis(a: Array, factor: int) -> Array:
