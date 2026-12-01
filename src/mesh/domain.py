@@ -21,21 +21,35 @@ import numpy as np
 from ..types import Array
 from .mesh2d import IntArray, MeshError
 
+CLOSE_TOL = 1e-12
+
 
 def _closed_polygon(points: Array) -> Array:
+    """Вершины многоугольника без повторённой замыкающей вершины.
+
+    Последняя вершина отбрасывается, если она совпадает с первой с допуском
+    max(CLOSE_TOL·размер многоугольника, 8·eps·max|координата|): первая часть
+    задаётся размером многоугольника, а не абсолютными координатами (результат
+    не зависит от сдвига области), вторая — разрешением float при больших
+    координатах (точки, различающиеся на несколько ulp, неразличимы).
+    """
     pts = np.array(points, dtype=np.float64).reshape(-1, 2)
-    if pts.shape[0] >= 2 and np.allclose(pts[0], pts[-1]):
-        pts = pts[:-1]
-    if pts.shape[0] < 3:
-        raise MeshError("многоугольник должен иметь не менее трёх вершин")
     if not np.all(np.isfinite(pts)):
         raise MeshError("вершины многоугольника содержат nan или inf")
+    if pts.shape[0] >= 2:
+        scale = max(float(np.ptp(pts[:, 0])), float(np.ptp(pts[:, 1])))
+        tol = max(CLOSE_TOL * scale, 8 * np.finfo(np.float64).eps * float(np.max(np.abs(pts))))
+        if np.max(np.abs(pts[0] - pts[-1])) <= tol:
+            pts = pts[:-1]
+    if pts.shape[0] < 3:
+        raise MeshError("многоугольник должен иметь не менее трёх вершин")
     return pts
 
 
 def polygon_area(points: Array) -> float:
     """Ориентированная площадь (> 0 при обходе против часовой стрелки)."""
     pts = _closed_polygon(points)
+    pts = pts - pts[0]                     # локальные координаты: точность при сдвиге
     x, y = pts[:, 0], pts[:, 1]
     return 0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))
 
@@ -212,8 +226,10 @@ def _insert_point(verts: list[tuple[float, float]], segs: list[tuple[int, int]],
 
 
 def _polygon_centroid(pts: Array) -> tuple[float, float]:
-    x, y = pts[:, 0], pts[:, 1]
+    origin = pts[0]
+    loc = pts - origin
+    x, y = loc[:, 0], loc[:, 1]
     cross = x * np.roll(y, -1) - np.roll(x, -1) * y
     a = 0.5 * np.sum(cross)
-    return (float(np.sum((x + np.roll(x, -1)) * cross) / (6 * a)),
-            float(np.sum((y + np.roll(y, -1)) * cross) / (6 * a)))
+    return (float(origin[0] + np.sum((x + np.roll(x, -1)) * cross) / (6 * a)),
+            float(origin[1] + np.sum((y + np.roll(y, -1)) * cross) / (6 * a)))

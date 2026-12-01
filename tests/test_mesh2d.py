@@ -332,3 +332,28 @@ def test_plot_mesh_smoke():
     ax = plot_mesh(mesh, node_labels=True, cell_labels=True)
     assert len(ax.collections) == 1 + 4
     plt.close(ax.figure)
+
+
+# --- инвариантность к сдвигу области ----------------------------------------
+
+@pytest.mark.parametrize("shift", [1e3, 1e6])
+def test_geometry_is_translation_invariant(shift, tmp_path):
+    """Площади, центры и ориентация не портятся при сдвиге далеко от начала.
+
+    Допуск: координаты около shift представлены с шагом ~shift·2.2e-16,
+    что даёт относительную ошибку площади ячейки 1e-7 при h=0.01, shift=1e6.
+    """
+    base = rectangle(1.0, 1.0, 100, 100).to_mesh("triangle", diagonal="alternate")
+    moved = rectangle(1.0, 1.0, 100, 100, origin=(shift, shift)).to_mesh(
+        "triangle", diagonal="alternate")
+    a0, a1 = base.signed_cell_areas(), moved.signed_cell_areas()
+    assert np.all(a1 > 0)
+    np.testing.assert_allclose(a1, a0, rtol=1e-7)
+    assert moved.area() == pytest.approx(1.0, rel=1e-12)
+    np.testing.assert_allclose(moved.cell_centroids() - shift, base.cell_centroids(), atol=1e-9)
+    assert moved.check() == []
+    q0, q1 = base.quality(), moved.quality()
+    assert q1.min_angle == pytest.approx(q0.min_angle, abs=1e-5)
+    from src.mesh import read_msh, write_msh
+    r = read_msh(write_msh(moved, tmp_path / "moved.msh"))
+    np.testing.assert_array_equal(r.cells, moved.cells)      # ни один элемент не перевёрнут

@@ -383,3 +383,42 @@ def test_interface_degenerate_parts_are_dropped():
         d0.with_interface([[0, 0.5], [1, 0.5]], snap_tol=-1)
     with pytest.raises(MeshError):
         d0.with_interface([[0, 0.5], [np.nan, 0.5]])
+
+
+# --- замыкание многоугольника и сдвиг области (замечание ревью PR #2) --------
+
+def test_translated_rectangle_keeps_all_vertices():
+    d = PlanarDomain.rectangle(1_000_000, 1_000_001, 1_000_000, 1_000_001)
+    assert d.vertices.shape == (4, 2)
+    assert d.segment_markers.tolist() == [1, 2, 3, 4]
+
+
+def test_small_polygon_far_from_origin_keeps_area():
+    sq = [[1000, 1000], [1000.001, 1000], [1000.001, 1000.001], [1000, 1000.001]]
+    assert PlanarDomain.polygon(sq).vertices.shape == (4, 2)
+    assert polygon_area(sq) == pytest.approx(1e-6, rel=1e-9)
+
+
+def test_closing_vertex_dropped_relative_to_polygon_size():
+    for shift in (0.0, 1e6):
+        pts = circle_points((shift, shift), 0.5, 16)
+        closed = np.vstack([pts, pts[0] + [1e-16 * max(shift, 1.0), 0]])   # «шум» замыкания
+        exact = np.vstack([pts, pts[0]])
+        assert PlanarDomain.polygon(exact).vertices.shape == (16, 2)
+        assert PlanarDomain.polygon(closed).vertices.shape == (16, 2)
+        assert polygon_area(exact) == pytest.approx(polygon_area(pts), rel=1e-9)
+    # Вершина, отличная от первой больше допуска, сохраняется.
+    tri = [[0, 0], [1, 0], [0, 1], [1e-9, 0]]
+    assert PlanarDomain.polygon(tri).vertices.shape == (4, 2)
+
+
+def test_triangulate_translated_domain():
+    needs_triangle()
+    from src.mesh import triangulate
+    shift = 1e6
+    base = triangulate(PlanarDomain.polygon(L_SHAPE), h=0.2)
+    moved = triangulate(PlanarDomain.polygon(np.array(L_SHAPE, float) + shift), h=0.2)
+    assert moved.check() == []
+    assert moved.area() == pytest.approx(3.0, rel=1e-9)
+    assert moved.n_cells == base.n_cells
+    assert moved.quality().min_angle >= 30.0 - 1e-5

@@ -151,8 +151,14 @@ class Mesh2D:
 
     # --- геометрия --------------------------------------------------------
     def signed_cell_areas(self) -> Array:
-        """Ориентированные площади по формуле шнурования (> 0 для обхода против ч. с.)."""
+        """Ориентированные площади по формуле шнурования (> 0 для обхода против ч. с.).
+
+        Координаты берутся относительно первой вершины элемента: в абсолютных
+        координатах при сдвиге области далеко от начала (|x| ≫ h) формула
+        теряет точность из-за вычитания близких больших чисел.
+        """
         xy = self.points[self.cells]                     # (NT, k, 2)
+        xy = xy - xy[:, :1, :]
         x, y = xy[..., 0], xy[..., 1]
         xn, yn = np.roll(x, -1, axis=1), np.roll(y, -1, axis=1)
         return 0.5 * np.sum(x * yn - xn * y, axis=1)
@@ -166,13 +172,15 @@ class Mesh2D:
     def cell_centroids(self) -> Array:
         """Центры тяжести элементов (для многоугольника — центр тяжести площади)."""
         xy = self.points[self.cells]
+        origin = xy[:, 0, :]
+        xy = xy - origin[:, None, :]                     # локальные координаты (см. выше)
         x, y = xy[..., 0], xy[..., 1]
         xn, yn = np.roll(x, -1, axis=1), np.roll(y, -1, axis=1)
         cross = x * yn - xn * y
         a = 0.5 * np.sum(cross, axis=1)
         cx = np.sum((x + xn) * cross, axis=1) / (6.0 * a)
         cy = np.sum((y + yn) * cross, axis=1) / (6.0 * a)
-        return np.column_stack([cx, cy])
+        return origin + np.column_stack([cx, cy])
 
     def boundary_edge_lengths(self) -> Array:
         d = self.points[self.boundary_edges[:, 1]] - self.points[self.boundary_edges[:, 0]]
